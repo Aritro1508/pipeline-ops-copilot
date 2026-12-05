@@ -1,0 +1,7 @@
+chromadb
+fastembed
+google-genai
+streamlit
+fastapi
+uvicorn
+requests
