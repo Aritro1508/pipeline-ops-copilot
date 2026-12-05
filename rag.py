@@ -15,9 +15,15 @@ def retrieve(question, k=4):
     return [{"text": d, "source": m["source"], "section": m["section"], "distance": dist}
             for d, m, dist in zip(r["documents"][0], r["metadatas"][0], r["distances"][0])]
 
-PROMPT = """You are an on-call assistant. Answer ONLY using the context below.
-Cite sources as [filename > section]. If the context does not contain the answer,
-reply exactly: "I couldn't find this in the runbooks."
+PROMPT = """You are an on-call assistant for data pipelines. Answer using ONLY the context below.
+Cite sources as [filename > section].
+- If the context addresses the problem described, even when the wording or error message
+  differs from the question, give the relevant steps from the context and briefly note
+  any difference (for example, a different error message than the one asked about).
+- If the context is unrelated to the question, reply exactly: "I couldn't find this in the runbooks."
+Do not add steps that are not in the context.
+- If the steps in the context do not address the specific error named in the question, 
+say so explicitly first, then offer the closest related steps.
 
 Context:
 {context}

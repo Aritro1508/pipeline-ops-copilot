@@ -1,14 +1,15 @@
 # AWS Glue Out of Memory (OOM) Errors
 
-## Symptoms
-AWS Glue Spark job fails after 20+ minutes with `Command failed with exit code 1` and driver/executor logs show `java.lang.OutOfMemoryError: Java heap space` or `Container killed by YARN for exceeding memory limits`.
+## Symptoms: Spark executor memory exceeded on skewed joins
+AWS Glue Spark job fails after 20+ minutes with `Command failed with exit code 1` and executor logs show `Container killed by YARN for exceeding memory limits` because a single join key (such as `customer_id = NULL` or `"UNKNOWN"`) routes 80% of the dataset to one partition.
 
-## Common causes
-1. Data skew on a single join key (e.g., `customer_id = NULL` or `"UNKNOWN"`) causes one Spark executor partition to process 80% of the dataset.
-2. Calling `.collect()` or `.toPandas()` on a large Spark DataFrame pulls gigabytes of distributed data onto the single driver node.
-3. Standard `G.1X` workers (16 GB RAM) are under-provisioned for large wide-table shuffles.
+## Fix: Spark executor memory exceeded on skewed joins
+1. Filter out `NULL` and placeholder join keys before joining, or apply key salting (`concat(join_key, '_', floor(rand() * 10))`) to distribute skewed partitions evenly across executors.
+2. Enable Spark Adaptive Query Execution (`--conf spark.sql.adaptive.enabled=true --conf spark.sql.adaptive.skewJoin.enabled=true`) in Glue job parameters.
 
-## Fix
-1. Filter out `NULL` join keys before joining or apply key salting (`concat(join_key, '_', floor(rand() * 10))`) to distribute skewed partitions evenly.
-2. Replace `.toPandas()` with distributed Spark writes (`df.write.parquet()`) and enable Adaptive Query Execution (`spark.sql.adaptive.enabled=true`).
-3. Upgrade worker type from `G.1X` to `G.2X` (32 GB RAM) in Glue job parameters and enable Glue Spark UI metrics to pinpoint skewed stages.
+## Symptoms: driver Java heap space OOM from collect or toPandas
+Glue job crashes immediately with `java.lang.OutOfMemoryError: Java heap space` on the driver node when converting a large Spark DataFrame into Python memory.
+
+## Fix: driver Java heap space OOM from collect or toPandas
+1. Remove `.collect()` and `.toPandas()` calls on large DataFrames; write results directly using distributed Spark writers (`df.write.mode("overwrite").parquet(s3_output_path)`).
+2. Upgrade worker type from `G.1X` (16 GB RAM) to `G.2X` (32 GB RAM) in Glue job parameters and enable the Glue Spark UI to monitor driver memory usage.

@@ -1,6 +1,6 @@
 import os, requests, streamlit as st
 
-API = os.getenv("API_URL", "https://localhost:8000")
+API = os.getenv("API_URL", "http://localhost:8000")
 
 st.title("Pipeline Ops Copilot")
 q = st.text_input("Describe the failure or ask about the procedure")

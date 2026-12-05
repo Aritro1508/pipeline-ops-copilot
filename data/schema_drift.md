@@ -1,14 +1,15 @@
 # Schema Drift
 
-## Symptoms
-Parquet ingestion fails with `pyarrow.lib.ArrowInvalid: Casting from string to int64 failed` or Snowflake `COPY INTO` throws `Number of columns in file (24) does not match that of the corresponding table (22)`.
+## Symptoms: column count or order mismatch
+Snowflake `COPY INTO` throws `Number of columns in file (24) does not match that of the corresponding table (22)` after an upstream API or vendor added new optional columns to the middle of the export file.
 
-## Common causes
-1. Upstream API or vendor added new optional columns to the middle of the export file instead of appending at the end.
-2. A column previously containing only integers now contains floating-point decimals or alphanumeric IDs, changing inferred Parquet types.
-3. AWS Glue Crawler overwrote table metadata with conflicting partition schemas.
+## Fix: column count or order mismatch
+1. Enable automatic schema evolution on the target Snowflake table (`ALTER TABLE target_table SET ENABLE_SCHEMA_EVOLUTION = TRUE`) and use `MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE` in the `COPY INTO` command.
+2. Avoid positional column mapping in ETL scripts; always select and align columns explicitly by header name before writing staging files.
 
-## Fix
-1. Enable schema evolution in Snowflake (`ENABLE_SCHEMA_EVOLUTION = TRUE`) or set `ON_ERROR = 'CONTINUE'` with explicit column mapping (`MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE`).
-2. Pin explicit PyArrow schemas in the ingestion script rather than relying on automatic type inference on small sample batches.
-3. Configure Glue Crawlers to `Update the table definition in the data catalog` while ignoring schema changes on existing partitions (`InheritFromTable`).
+## Symptoms: Parquet column data type conflict
+Parquet ingestion fails with `pyarrow.lib.ArrowInvalid: Casting from string to int64 failed` because a column previously containing only integers now contains floating-point decimals or alphanumeric IDs.
+
+## Fix: Parquet column data type conflict
+1. Pin explicit `pyarrow.schema(...)` definitions in the Python ingestion script rather than relying on automatic type inference on small sample batches.
+2. Configure AWS Glue Crawlers to `Update the table definition in the data catalog` while ignoring schema changes on existing partitions (`InheritFromTable`).
